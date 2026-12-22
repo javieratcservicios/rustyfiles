@@ -12,14 +12,6 @@ class Reglas {
     return (int) Math.max(0, Math.min(duracion, (long) posicion + salto));
   }
 
-  static String seleccionados(int n) {
-    return n == 1 ? "1 seleccionado" : n + " seleccionados";
-  }
-
-  static String procesados(int n) {
-    return n == 1 ? "1 elemento procesado" : n + " elementos procesados";
-  }
-
   static final int DEMORA = 1000;
   static class Operacion {
     boolean activa, solicitado;

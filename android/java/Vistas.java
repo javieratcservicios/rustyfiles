@@ -22,7 +22,8 @@ class Vistas {
     m.grids.clear();
     if (view == 3) {
       Galeria.show(m, m.visibleRows);
-      m.summary = Diseno.cantidad(m.visibleRows.size()) + " · " + m.bytes(free) + " disponibles";
+      m.summary = m.t(
+          R.string.status_free_space, Textos.elementos(m.ui, m.visibleRows.size()), m.bytes(free));
       m.update();
       return;
     }
@@ -36,21 +37,29 @@ class Vistas {
       List<Entrada> rows = all.get(i);
       File child = i + 1 < cols.size() ? cols.get(i + 1) : null;
       LinearLayout col = m.box(false);
-      col.setBackgroundColor(i % 2 == 0 ? m.bg : m.tema.zebra);
+      col.setBackgroundColor(!m.estilo.hasZebra() || i % 2 == 0 ? m.bg : m.tema.zebra);
       if (view == 0)
         col.addView(m.title(m.name(cols.get(i))));
       if (view == 1) {
         LinearLayout head = m.box(true);
-        head.setPadding(m.dp(5), 0, m.dp(4), 0);
-        int j = 0;
-        for (String s : new String[] {"Nombre", "Fecha", "Tamaño", "Tipo"}) {
-          int k = j++;
-          TextView v = m.button(s + (m.sort == k ? (m.desc ? " ↓" : " ↑") : ""), () -> {
+        head.setBackgroundColor(m.estilo.listHeaderBg());
+        head.setPaddingRelative(m.dp(5), 0, m.dp(4), 0);
+        int[] sortLabels = {
+            R.string.sort_name, R.string.sort_date, R.string.sort_size, R.string.sort_type};
+        for (int j = 0; j < sortLabels.length; j++) {
+          int k = j;
+          String base = m.t(sortLabels[j]);
+          String caption = m.sort == k
+              ? m.t(m.desc ? R.string.sort_desc : R.string.sort_asc, base)
+              : base;
+          TextView v = m.button(caption, () -> {
             m.desc = m.sort == k && !m.desc;
             m.sort = k;
             m.refresh();
           });
           v.setTextSize(12);
+          if (m.estilo.listHeaderRule())
+            v.setTextColor(m.sort == k ? m.tema.ink : m.tema.sub);
           v.setSingleLine();
           v.setEllipsize(android.text.TextUtils.TruncateAt.END);
           v.setMinWidth(0);
@@ -61,6 +70,8 @@ class Vistas {
             head.addView(v, m.dp(Diseno.anchoColumna(m.wide, k)), W);
         }
         col.addView(head);
+        if (m.estilo.listHeaderRule())
+          m.rule(col);
       }
       GridView grid = new GridView(m.ui);
       grid.setTag(cols.get(i));
@@ -86,7 +97,7 @@ class Vistas {
         }
       });
       if (rows.isEmpty())
-        col.addView(m.label("Sin elementos"));
+        col.addView(m.label(m.t(R.string.no_items)));
       m.flex(col, grid);
       line.addView(col, view == 0 ? m.dp(m.widths.getOrDefault(cols.get(i), 242)) : F, F);
       if (view == 0) {
@@ -135,12 +146,13 @@ class Vistas {
       Integer x = m.tabs.actual().horizontal.get(m.dir);
       h.post(() -> {
         if (x == null)
-          h.fullScroll(View.FOCUS_RIGHT);
+          h.fullScroll(m.isRtl() ? View.FOCUS_LEFT : View.FOCUS_RIGHT);
         else
           h.scrollTo(x, 0);
       });
     }
-    m.summary = Diseno.cantidad(m.visibleRows.size()) + " · " + m.bytes(free) + " disponibles";
+    m.summary = m.t(
+        R.string.status_free_space, Textos.elementos(m.ui, m.visibleRows.size()), m.bytes(free));
     m.update();
   }
 }

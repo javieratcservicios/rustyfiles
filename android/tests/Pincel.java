@@ -2,16 +2,20 @@ package io.github.rustyfiles.android;
 // Minimal Canvas and Paint stubs so Carpeta.draw can be tested on the host JVM.
 class Pincel {
   public static void main(String[] args) {
-    for (boolean wide : new boolean[] {false, true}) {
-      Carpeta folder = new Carpeta("Prueba", wide);
-      Canvas c = new Canvas();
-      folder.draw(c);
-      assert c.frente == 255 : c.frente;
-      folder.setAlpha(83);
-      folder.draw(c);
-      assert c.frente == 255 && c.capa == 83;
+    for (boolean win11 : new boolean[] {false, true}) {
+      for (boolean wide : new boolean[] {false, true}) {
+        for (String name : new String[] {"Prueba", "Download"}) {
+          Carpeta folder = new Carpeta(name, wide, win11);
+          Canvas c = new Canvas();
+          folder.draw(c);
+          assert c.frente == 255 : "win11=" + win11 + " frente=" + c.frente;
+          folder.setAlpha(83);
+          folder.draw(c);
+          assert c.frente == 255 && c.capa == 83 : "win11=" + win11 + " capa=" + c.capa;
+        }
+      }
     }
-    System.out.println("Frente opaco y alfa externo correctos");
+    System.out.println("Frente opaco y alfa externo correctos en Mac y Windows 11");
   }
 }
 class Canvas {

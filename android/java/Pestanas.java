@@ -56,7 +56,7 @@ class Pestanas {
           .putString("tabs", Base64.encodeToString(bytes.toByteArray(), 2))
           .apply();
     } catch (Exception e) {
-      m.msg("No se pudieron guardar las pestañas");
+      m.msg(m.t(R.string.msg_tabs_save_failed));
     }
   }
   void apply() {
@@ -85,13 +85,20 @@ class Pestanas {
     change(list.size() - 1);
   }
   void close() {
+    closeAt(i);
+  }
+  void closeAt(int index) {
     if (list.size() == 1) {
       m.finish();
       return;
     }
+    if (index < 0 || index >= list.size())
+      return;
     m.horizontal = null;
     m.grids.clear();
-    list.remove(i);
+    list.remove(index);
+    if (index < i)
+      i--;
     i = Math.min(i, list.size() - 1);
     apply();
     m.refresh();
@@ -114,7 +121,7 @@ class Pestanas {
       row.addView(v);
       if (n == i) {
         TextView x = m.button("×", this::close);
-        x.setContentDescription("Cerrar pestaña");
+        x.setContentDescription(m.t(R.string.cd_close_tab));
         row.addView(x);
       }
     }

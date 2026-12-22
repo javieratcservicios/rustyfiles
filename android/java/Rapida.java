@@ -84,7 +84,7 @@ class Rapida {
     };
     dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
     body = m.box(false);
-    body.setBackground(m.bordered(m.tema.surface, m.tema.line, 14));
+    body.setBackground(m.bordered(m.tema.surface, m.tema.line, m.estilo.cornerSurfaceDp()));
     body.setElevation(m.dp(10));
     body.setClipToOutline(true);
     FrameLayout wrap = new FrameLayout(m.ui);
@@ -140,14 +140,14 @@ class Rapida {
     nombre.setSingleLine();
     nombre.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
     m.flex(head, nombre);
-    TextView cerrar = m.button("Cerrar", this::close);
+    TextView cerrar = m.button(m.t(R.string.action_close), this::close);
     cerrar.setSingleLine();
     head.addView(cerrar);
     body.addView(head, Marco.F, Marco.W);
     LinearLayout bar = m.box(true);
     String mime = Lectura.tipo(a.file);
     if (a.folder)
-      m.flex(body, m.label(a.type + " · " + a.date));
+      m.flex(body, m.label(m.t(R.string.meta_type_date, Textos.tipoEntrada(m.ui, a), a.date)));
     else if (mime.startsWith("video/") || mime.startsWith("audio/")) {
       player = new VideoView(m.ui);
       FrameLayout frame = new FrameLayout(m.ui);
@@ -186,11 +186,11 @@ class Rapida {
         controls.cerrar();
         frame.removeView(cartel);
         frame.removeView(espera);
-        frame.addView(m.label("No se puede reproducir"));
+        frame.addView(m.label(m.t(R.string.media_cannot_play)));
         return true;
       });
       player.start();
-    } else if (mime.startsWith("image/") || a.type.equals("PDF")) {
+    } else if (mime.startsWith("image/") || a.ext.equals("PDF")) {
       image = new ImageView(m.ui);
       m.flex(body, image);
       ScaleGestureDetector detector =
@@ -198,7 +198,7 @@ class Rapida {
             boolean ampliada;
             public boolean onScale(ScaleGestureDetector d) {
               scale = Math.max(1, Math.min(8, scale * d.getScaleFactor()));
-              if (!ampliada && scale > 1.05f && !a.type.equals("PDF")) {
+              if (!ampliada && scale > 1.05f && !a.ext.equals("PDF")) {
                 ampliada = true;
                 m.pantalla.cargar(image, a, false, true);
               }
@@ -224,10 +224,10 @@ class Rapida {
           return true;
         }
       });
-      if (a.type.equals("PDF")) {
+      if (a.ext.equals("PDF")) {
         LinearLayout pages = m.box(true);
         pages.setGravity(Gravity.CENTER_VERTICAL);
-        prevPage = m.button("Página anterior", () -> {
+        prevPage = m.button(m.t(R.string.pdf_prev_page), () -> {
           if (page > 0)
             load(a, page - 1);
         });
@@ -240,7 +240,7 @@ class Rapida {
         pageLabel.setGravity(Gravity.CENTER);
         pageLabel.setTextColor(m.tema.sub);
         pageLabel.setPadding(m.dp(6), m.dp(8), m.dp(6), m.dp(8));
-        nextPage = m.button("Página siguiente", () -> {
+        nextPage = m.button(m.t(R.string.pdf_next_page), () -> {
           if (page + 1 < pageCount)
             load(a, page + 1);
         });
@@ -259,7 +259,7 @@ class Rapida {
       } else
         m.pantalla.mostrar(image, rows, index);
     } else if (Reglas.comprimido(a.name)) {
-      TextView t = m.label("Leyendo…");
+      TextView t = m.label(m.t(R.string.reading));
       m.flex(body, m.scroll(t));
       int id = version;
       m.previewPool.execute(() -> {
@@ -272,17 +272,17 @@ class Rapida {
               t.setText(s);
           });
         } catch (Exception e) {
-          m.runOnUiThread(() -> t.setText("Contenido no disponible"));
+          m.runOnUiThread(() -> t.setText(m.t(R.string.archive_contents_unavailable)));
         }
       });
     } else
       m.flex(body, m.ops.preview(a));
     bar.setGravity(Gravity.CENTER);
-    bar.addView(m.button("Anterior", () -> next(-1)));
-    bar.addView(m.button("Siguiente", () -> next(1)));
+    bar.addView(m.button(m.t(R.string.quick_prev), () -> next(-1)));
+    bar.addView(m.button(m.t(R.string.quick_next), () -> next(1)));
     if (!a.folder) {
-      bar.addView(m.button("Abrir", () -> m.ops.open(a, false)));
-      bar.addView(m.button("Compartir", () -> m.ops.open(a, true)));
+      bar.addView(m.button(m.t(R.string.action_open), () -> m.ops.open(a, false)));
+      bar.addView(m.button(m.t(R.string.action_share), () -> m.ops.open(a, true)));
     }
     HorizontalScrollView nav = m.strip(bar);
     nav.setFillViewport(true);
@@ -326,7 +326,7 @@ class Rapida {
           page = n;
           pageCount = count;
           if (pageLabel != null && count > 0)
-            pageLabel.setText((n + 1) + " / " + count);
+            pageLabel.setText(m.t(R.string.pdf_page_counter, n + 1, count));
           if (prevPage != null) {
             boolean hasPrev = n > 0;
             prevPage.setEnabled(hasPrev);
@@ -341,7 +341,7 @@ class Rapida {
       } catch (Exception e) {
         m.runOnUiThread(() -> {
           if (id == version)
-            m.msg("Página o imagen no disponible");
+            m.msg(m.t(R.string.page_or_image_unavailable));
         });
       }
     });

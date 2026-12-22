@@ -112,7 +112,7 @@ class Miniaturas {
               return;
             if (b == null) {
               icon.setImageResource(android.R.drawable.ic_dialog_alert);
-              icon.setContentDescription("Vista no disponible");
+              icon.setContentDescription(m.t(R.string.cd_preview_unavailable));
             } else {
               icon.setImageBitmap(b);
               icon.setAlpha(.45f);
@@ -124,14 +124,14 @@ class Miniaturas {
   boolean admite(Entrada a) {
     String mime = Lectura.tipo(a.file);
     return !a.folder
-        && (a.type.equals("PDF") || a.type.equals("APK") || mime.startsWith("video/")
+        && (a.ext.equals("PDF") || a.ext.equals("APK") || mime.startsWith("video/")
             || mime.startsWith("image/"));
   }
   class Gris extends android.graphics.drawable.ColorDrawable {
     final int width;
     Gris(Entrada a) {
       super(m.tema.placeholder);
-      width = a.type.equals("APK") ? 200 : a.type.equals("PDF") ? 238 : m.wide ? 360 : 312;
+      width = a.ext.equals("APK") ? 200 : a.ext.equals("PDF") ? 238 : m.wide ? 360 : 312;
     }
     public int getIntrinsicWidth() {
       return width;
@@ -231,7 +231,8 @@ class Miniaturas {
   final LruCache<String, String> counts = new LruCache<>(1024);
   void count(Main m, android.widget.TextView label, Entrada a, boolean hidden) {
     conteos.quitar(label);
-    String key = a.file + "|" + a.time + "|" + hidden;
+    String lang = Textos.locale(m.ui).toLanguageTag();
+    String key = lang + "|" + a.file + "|" + a.time + "|" + hidden;
     String cached = counts.get(key);
     if (cached != null) {
       label.setText(cached);
@@ -239,14 +240,15 @@ class Miniaturas {
     }
     conteos.pedir(key, label, false, signal -> {
       String[] children = a.file.list();
-      String text =
-          children == null ? "No disponible" : Diseno.cantidad(Diseno.contar(children, hidden));
+      String text = children == null
+          ? m.t(R.string.unavailable)
+          : Textos.elementos(m.ui, Diseno.contar(children, hidden));
       if (children != null)
         counts.put(key, text);
       return text;
     }, text -> m.runOnUiThread(() -> {
       if (label.getTag() == a)
-        label.setText(text == null ? "No disponible" : text);
+        label.setText(text == null ? m.t(R.string.unavailable) : text);
     }));
   }
   Bitmap media(Bitmap source, boolean video, boolean wide, long seconds) {
@@ -359,11 +361,11 @@ class Miniaturas {
     icon.removeOnAttachStateChangeListener(ciclo);
     icon.setTag(a);
     icon.setContentDescription(null);
-    String kind = a.folder ? "Carpeta" : Reglas.tipo(a.type);
+    String kind = a.folder ? Entrada.TYPE_FOLDER : Reglas.tipo(a.ext);
     int color = new int[] {0xffc44d55, 0xff367ac0, 0xff14866c, 0xff9750b8,
         0xffbc661d}[Math.floorMod(kind.hashCode(), 5)];
     if (a.folder) {
-      icon.setImageDrawable(new Carpeta(a.name, m.wide));
+      icon.setImageDrawable(m.estilo.carpeta(a.name, m.wide));
       return;
     }
     if (admite(a)) {

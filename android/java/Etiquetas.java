@@ -6,9 +6,12 @@ import android.widget.*;
 import java.io.*;
 import java.util.*;
 class Etiquetas {
+  static final int[] DEFAULT_NAME_RES = {
+      R.string.tag_red, R.string.tag_orange, R.string.tag_yellow, R.string.tag_green,
+      R.string.tag_blue, R.string.tag_purple, R.string.tag_gray};
   Main m;
   SharedPreferences p;
-  String[] names = {"Rojo", "Naranja", "Amarillo", "Verde", "Azul", "Morado", "Gris"};
+  String[] customNames = new String[7];
   int[] colors = {
       0xffed4848, 0xffff9030, 0xffdeb500, 0xff3ab975, 0xff429af0, 0xffa565de, 0xff93989a};
   volatile Map<File, Integer> data = new HashMap<>();
@@ -18,7 +21,10 @@ class Etiquetas {
     for (String k : p.getAll().keySet())
       if (k.startsWith("/"))
         data.put(new File(k), p.getInt(k, 0));
-    for (int i = 0; i < 7; i++) names[i] = p.getString("" + i, names[i]);
+    for (int i = 0; i < 7; i++) customNames[i] = p.getString("" + i, null);
+  }
+  String name(int i) {
+    return customNames[i] != null ? customNames[i] : m.t(DEFAULT_NAME_RES[i]);
   }
   File path(int i) {
     return new File(m.trash.getParentFile(), "color" + i);
@@ -50,22 +56,23 @@ class Etiquetas {
     save(Cambios.remap(data, map));
   }
   void edit() {
-    Marco.Sheet s = m.new Sheet("Etiquetas");
+    Marco.Sheet s = m.new Sheet(m.t(R.string.section_tags));
     for (int i = 0; i < 7; i++) {
       int n = i, bit = 1 << i;
+      String label = name(i);
       LinearLayout row = m.box(true);
       CheckBox c = new CheckBox(m.ui);
-      c.setText(names[i]);
+      c.setText(label);
       c.setTextColor(colors[i]);
       m.estiloCheck(c, colors[i]);
       c.setChecked(m.selected.stream().allMatch(f -> (data.getOrDefault(f, 0) & bit) != 0));
-      c.setContentDescription(names[i]);
+      c.setContentDescription(label);
       c.setOnCheckedChangeListener((v, on) -> toggle(bit, on));
       m.flex(row, c);
-      row.addView(m.button("Editar nombre", () -> {
+      row.addView(m.button(m.t(R.string.action_edit_name), () -> {
         s.dialog.dismiss();
-        m.input("Etiqueta", names[n], x -> {
-          names[n] = x;
+        m.input(m.t(R.string.tag_dialog_title), name(n), x -> {
+          customNames[n] = x;
           p.edit().putString("" + n, x).apply();
           m.refresh();
         });
@@ -73,7 +80,7 @@ class Etiquetas {
       s.body.addView(row);
     }
     s.dialog.setOnDismissListener(d -> m.refresh());
-    s.action("Cerrar", () -> {});
+    s.primaryAction(m.t(R.string.action_close), () -> {});
     s.open();
   }
   synchronized void toggle(int bit, boolean on) {

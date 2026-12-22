@@ -17,12 +17,12 @@ public class Trabajo extends Service {
   public void onCreate() {
     super.onCreate();
     getSystemService(NotificationManager.class)
-        .createNotificationChannel(
-            new NotificationChannel("op", "Operaciones", NotificationManager.IMPORTANCE_LOW));
+        .createNotificationChannel(new NotificationChannel(
+            "op", getString(R.string.notification_channel_operations), NotificationManager.IMPORTANCE_LOW));
     startForeground(1,
         new Notification.Builder(this, "op")
             .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle("Archivos · Operación en curso")
+            .setContentTitle(getString(R.string.notification_operation_running))
             .build());
   }
   public int onStartCommand(Intent i, int flags, int id) {

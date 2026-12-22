@@ -15,57 +15,67 @@ class Diseno {
       return 100;
     return col == 2 ? 66 : col == 3 ? 54 : 60;
   }
-  static String nombre(String n) {
+  static String carpetaConocida(String n) {
     switch (n) {
       case "Download":
       case "Downloads":
-        return "Descargas";
+        return "downloads";
       case "Documents":
-        return "Documentos";
+        return "documents";
       case "Pictures":
-        return "Imágenes";
+        return "pictures";
       case "Camera":
-        return "Cámara";
+        return "camera";
       case "Movies":
       case "Videos":
-        return "Videos";
+        return "videos";
       case "Music":
-        return "Música";
+        return "music";
       case "Screenshots":
-        return "Capturas";
+        return "screenshots";
       case "Recordings":
-        return "Grabaciones";
+        return "recordings";
       case "Ringtones":
-        return "Tonos";
+        return "ringtones";
       case "Projects":
-        return "Proyectos";
+        return "projects";
       case "Work":
-        return "Trabajo";
+        return "work";
       default:
-        return n;
+        return "";
     }
   }
   static String simbolo(String n) {
-    String s = nombre(n);
-    switch (s) {
+    String key = carpetaConocida(n);
+    switch (key) {
+      case "screenshots":
+        return "pictures";
+      case "ringtones":
+      case "recordings":
+        return "music";
+      case "camera":
+      case "downloads":
+      case "documents":
+      case "pictures":
+      case "music":
+      case "projects":
+      case "work":
+      case "videos":
+        return key;
+      default:
+        break;
+    }
+    switch (n) {
       case "DCIM":
-        return "Cámara";
-      case "Capturas":
-        return "Imágenes";
-      case "Tonos":
-      case "Grabaciones":
+        return "camera";
       case "Podcasts":
-        return "Música";
-      case "Cámara":
-      case "Descargas":
-      case "Documentos":
-      case "Imágenes":
-      case "Música":
-      case "Proyectos":
-      case "Trabajo":
-      case "Videos":
+        return "music";
       case "WhatsApp":
-        return s;
+        return "whatsapp";
+      case "Trabajo":
+        return "work";
+      case "Proyectos":
+        return "projects";
       default:
         return "";
     }
@@ -76,8 +86,5 @@ class Diseno {
       if (Reglas.visible(child, hidden))
         total++;
     return total;
-  }
-  static String cantidad(int n) {
-    return String.format(Locale.US, "%,d", n) + (n == 1 ? " elemento" : " elementos");
   }
 }

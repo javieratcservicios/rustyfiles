@@ -22,8 +22,12 @@ if [ -n "$sdk" ] && [ -d "$sdk/build-tools" ]; then
   [ -n "$bt" ] && export PATH="$PATH:$bt"
 fi
 
-mkdir -p build/classes build/dex
-javac -source 11 -target 11 -classpath "$ANDROID_JAR" -d build/classes java/*.java
+mkdir -p build/classes build/dex build/gen build/assets
+cp NOTICE build/assets/NOTICE
+aapt2 compile --dir res -o build/res.zip
+aapt2 link -o build/base.apk -I "$ANDROID_JAR" --manifest AndroidManifest.xml \
+  -A build/assets --java build/gen --min-sdk-version 29 --target-sdk-version 35 build/res.zip
+javac -source 11 -target 11 -classpath "$ANDROID_JAR" -d build/classes java/*.java build/gen/io/github/rustyfiles/android/R.java
 classes=()
 while IFS= read -r -d '' f; do
   classes+=("$f")

@@ -15,8 +15,10 @@ import java.io.File;
 import java.util.function.Consumer;
 
 abstract class Marco extends Activity {
-  Tema tema = Tema.paleta(false);
+  Estilo estilo = Estilo.crear(Tema.MAC, false);
+  Tema tema = estilo.tema;
   String modoTema = Tema.CLARO;
+  String estiloTema = Tema.MAC;
   Context ui = this;
   boolean dark;
   int bg, ink, blue, tint, panel;
@@ -37,11 +39,17 @@ abstract class Marco extends Activity {
     };
   }
   void cargarTema() {
-    modoTema = Tema.leer(almacenTema());
+    Tema.Almacen a = almacenTema();
+    modoTema = Tema.leer(a);
+    estiloTema = Tema.leerEstilo(a);
   }
   void guardarTema(String modo) {
     Tema.guardar(almacenTema(), modo);
     modoTema = Tema.normalizar(modo);
+  }
+  void guardarEstilo(String est) {
+    Tema.guardarEstilo(almacenTema(), est);
+    estiloTema = Tema.normalizarEstilo(est);
   }
   void palette() {
     Configuration c = getResources().getConfiguration();
@@ -49,22 +57,26 @@ abstract class Marco extends Activity {
     boolean sistemaOscuro =
         (c.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
     dark = Tema.oscuro(modoTema, sistemaOscuro);
-    tema = Tema.paleta(dark);
+    estilo = Estilo.crear(estiloTema, dark);
+    tema = estilo.tema;
     bg = tema.bg;
     ink = tema.ink;
     panel = tema.panel;
     blue = tema.blue;
     tint = tema.tint;
-    int estilo = dark ? android.R.style.Theme_DeviceDefault_NoActionBar
-                      : android.R.style.Theme_DeviceDefault_Light_NoActionBar;
+    int themeRes = dark ? android.R.style.Theme_DeviceDefault_NoActionBar
+                        : android.R.style.Theme_DeviceDefault_Light_NoActionBar;
     Configuration forced = new Configuration();
+    forced.setLocales(c.getLocales());
+    if (!c.getLocales().isEmpty())
+      forced.setLayoutDirection(c.getLocales().get(0));
     forced.uiMode = (c.uiMode & ~Configuration.UI_MODE_NIGHT_MASK)
         | (dark ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO);
-    ContextThemeWrapper ctw = new ContextThemeWrapper(this, estilo);
+    ContextThemeWrapper ctw = new ContextThemeWrapper(this, themeRes);
     ctw.applyOverrideConfiguration(forced);
     ui = ctw;
-    getTheme().applyStyle(estilo, true);
-    getWindow().setBackgroundDrawable(new ColorDrawable(bg));
+    getTheme().applyStyle(themeRes, true);
+    getWindow().setBackgroundDrawable(new ColorDrawable(tema.chrome));
     barras(getWindow());
   }
   void barras(Window w) {
@@ -102,9 +114,12 @@ abstract class Marco extends Activity {
     }
   }
   GradientDrawable round(int color) {
+    return rounded(color, estilo.cornerRowDp());
+  }
+  GradientDrawable rounded(int color, int radiusDp) {
     GradientDrawable g = new GradientDrawable();
     g.setColor(color);
-    g.setCornerRadius(dp(11));
+    g.setCornerRadius(dp(radiusDp));
     return g;
   }
   GradientDrawable bordered(int color, int stroke, int radiusDp) {
@@ -122,7 +137,9 @@ abstract class Marco extends Activity {
     t.setTextColor(ink);
     t.setHintTextColor(tema.sub);
     t.setHighlightColor(tint);
-    t.setBackground(round(tema.search));
+    t.setBackground(estilo.hasFieldBorder()
+            ? bordered(tema.search, tema.line, estilo.cornerFieldDp())
+            : rounded(tema.search, estilo.cornerFieldDp()));
     t.setPadding(dp(12), dp(8), dp(12), dp(8));
     GradientDrawable cursor = new GradientDrawable();
     cursor.setSize(dp(2), dp(20));
@@ -184,7 +201,7 @@ abstract class Marco extends Activity {
     return s;
   }
   void show(View v) {
-    v.setBackgroundColor(bg);
+    v.setBackgroundColor(tema.chrome);
     v.setForceDarkAllowed(false);
     v.setOnApplyWindowInsetsListener((x, i) -> {
       x.setPadding(i.getSystemWindowInsetLeft(), i.getSystemWindowInsetTop(),
@@ -194,6 +211,15 @@ abstract class Marco extends Activity {
     setContentView(v);
     barras(getWindow());
   }
+  String t(int id) {
+    return ui.getString(id);
+  }
+  String t(int id, Object... args) {
+    return ui.getString(id, args);
+  }
+  boolean isRtl() {
+    return ui.getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+  }
   void msg(String s) {
     Toast.makeText(ui, s, Toast.LENGTH_LONG).show();
   }
@@ -202,12 +228,13 @@ abstract class Marco extends Activity {
     LinearLayout body = box(false);
     ScrollView card;
     private final java.util.Set<View> actions = new java.util.HashSet<>();
+    private final java.util.Set<View> primaryActions = new java.util.HashSet<>();
     Sheet(String s) {
       dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
       body.setPadding(dp(12), dp(12), dp(12), dp(12));
       body.addView(title(s));
       card = scroll(body);
-      card.setBackground(bordered(tema.surface, tema.line, 14));
+      card.setBackground(bordered(tema.surface, tema.line, estilo.cornerSurfaceDp()));
       card.setElevation(dp(10));
       card.setClipToOutline(true);
       FrameLayout wrap = new FrameLayout(ui);
@@ -221,20 +248,32 @@ abstract class Marco extends Activity {
       barrasDialogo(dialog.getWindow());
     }
     void item(String name, Runnable r) {
+      item(null, name, r);
+    }
+    void item(String iconKey, String name, Runnable r) {
       TextView v = button(name, () -> {
         dialog.dismiss();
         r.run();
       });
       v.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+      estilo.styleMenuItem(Marco.this, v, iconKey);
       body.addView(v, F, W);
     }
     void action(String name, Runnable r) {
+      action(name, false, r);
+    }
+    void primaryAction(String name, Runnable r) {
+      action(name, true, r);
+    }
+    void action(String name, boolean primary, Runnable r) {
       TextView v = button(name, () -> {
         dialog.dismiss();
         r.run();
       });
       v.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
       actions.add(v);
+      if (primary)
+        primaryActions.add(v);
       body.addView(v, F, W);
     }
     void separator() {
@@ -264,8 +303,7 @@ abstract class Marco extends Activity {
         if (v instanceof TextView && actions.contains(v)) {
           TextView t = (TextView) v;
           t.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-          if (java.util.Arrays.asList("Aceptar", "Eliminar", "Reemplazar", "Cerrar")
-                  .contains(t.getText().toString())) {
+          if (primaryActions.contains(v)) {
             t.setBackground(round(tema.select));
             t.setTextColor(tema.onSelect);
           }
@@ -290,14 +328,14 @@ abstract class Marco extends Activity {
     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(F, W);
     lp.setMargins(0, dp(6), 0, dp(8));
     s.body.addView(t, lp);
-    s.action("Aceptar", () -> {
+    s.primaryAction(t(R.string.action_ok), () -> {
       String n = t.getText().toString();
       if (Reglas.nombre(n))
         action.accept(n);
       else
-        msg("Nombre no válido");
+        msg(t(R.string.msg_invalid_name));
     });
-    s.action("Cancelar", () -> {});
+    s.action(t(R.string.action_cancel), () -> {});
     s.open();
     t.requestFocus();
     s.dialog.getWindow().setSoftInputMode(5);
@@ -311,11 +349,9 @@ abstract class Marco extends Activity {
     LinearLayout l = box(false);
     l.setGravity(Gravity.CENTER);
     l.setPadding(dp(32), 0, dp(32), 0);
-    l.addView(title("Archivos"));
-    l.addView(label(
-        "Para explorar, copiar y mover tus archivos necesitamos acceso al almacenamiento. Todo se "
-        + "procesa en el dispositivo. Android restringe las carpetas Android/data y Android/obb."));
-    l.addView(button("Permitir acceso a archivos", () -> {
+    l.addView(title(t(R.string.app_name)));
+    l.addView(label(t(R.string.permission_message)));
+    l.addView(button(t(R.string.permission_allow), () -> {
       if (Build.VERSION.SDK_INT >= 30) {
         try {
           startActivity(new Intent("android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION",
@@ -330,15 +366,13 @@ abstract class Marco extends Activity {
     }));
     show(l);
   }
-  TextView tool(String name, boolean enabled, Runnable action) {
+  TextView tool(String iconKey, String desc, boolean accent, boolean enabled, Runnable action) {
     TextView v = button("", action);
     v.setPadding(0, 0, 0, 0);
     v.setMinWidth(0);
-    v.setContentDescription(name);
-    v.setCompoundDrawables(null,
-        new Simbolo(
-            name, name.equals("Nueva carpeta") || name.endsWith("lateral") ? blue : ink, dp(22)),
-        null, null);
+    v.setContentDescription(desc);
+    v.setCompoundDrawablesRelative(null,
+        new Simbolo(iconKey, accent ? blue : ink, dp(22)), null, null);
     v.setPadding(0, dp(11), 0, 0);
     v.setLayoutParams(new LinearLayout.LayoutParams(dp(wide ? 34 : 40), dp(44)));
     v.setEnabled(enabled);
@@ -346,7 +380,7 @@ abstract class Marco extends Activity {
     return v;
   }
   void badge(TextView v, String kind, int color) {
-    v.setCompoundDrawables(new Simbolo(kind, color, dp(18)), null, null, null);
+    v.setCompoundDrawablesRelative(new Simbolo(kind, color, dp(18)), null, null, null);
     v.setCompoundDrawablePadding(dp(7));
   }
   TextView section(String name) {

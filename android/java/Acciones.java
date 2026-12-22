@@ -19,28 +19,32 @@ class Acciones {
     m = main;
   }
   void menu(Entrada a) {
-    Marco.Sheet s = m.new Sheet(a == null ? m.name(m.dir) : a.name);
+    Marco.Sheet s = m.new Sheet(a == null ? m.name(m.dir) : m.displayName(a));
     m.drag.menu = s.dialog;
+    m.estilo.buildMenuHeader(m, s, a);
+    m.estilo.buildMenuExtra(m, s);
     if (!m.wide && !m.back.isEmpty())
-      s.item("Atrás", () -> m.history(true));
+      s.item(Simbolo.BACK, m.t(R.string.cd_back), () -> m.history(true));
     if (!m.wide && !m.forward.isEmpty())
-      s.item("Adelante", () -> m.history(false));
+      s.item(Simbolo.FORWARD, m.t(R.string.cd_forward), () -> m.history(false));
     if (!m.inside()) {
       if (m.wide && !m.virtual(m.dir))
-        s.item("Columnas", () -> {
+        s.item(Simbolo.COLUMNS, m.t(R.string.view_columns), () -> {
           m.mode = 0;
           m.refresh();
         });
-      s.item("Galería", () -> {
+      s.item(Simbolo.GALLERY, m.t(R.string.view_gallery), () -> {
         m.mode = 3;
         m.refresh();
       });
-      s.item("Agrupar…", () -> {
-        Marco.Sheet groups = m.new Sheet("Agrupar");
-        for (int i = 0; i < 4; i++) {
+      s.item(Simbolo.GROUP, m.t(R.string.action_group_ellipsis), () -> {
+        Marco.Sheet groups = m.new Sheet(m.t(R.string.group_title));
+        int[] labels = {
+            R.string.group_none, R.string.sort_type, R.string.sort_date, R.string.sort_size};
+        for (int i = 0; i < labels.length; i++) {
           int g = i;
-          groups.item((g == m.group ? "✓ " : "")
-                  + new String[] {"Sin agrupar", "Tipo", "Fecha", "Tamaño"}[g],
+          String label = m.t(labels[g]);
+          groups.item(Simbolo.GROUP, g == m.group ? m.t(R.string.menu_checked, label) : label,
               () -> {
                 m.group = g;
                 m.expanded.clear();
@@ -52,114 +56,136 @@ class Acciones {
         groups.open();
       });
     }
-    s.item("Nueva pestaña", () -> m.tabs.add(m.dir));
+    s.item(Simbolo.NEW_TAB, m.t(R.string.action_new_tab), () -> m.tabs.add(m.dir));
     if (m.tabs.list.size() > 1)
-      s.item("Cerrar pestaña", m.tabs::close);
+      s.item(Simbolo.CLOSE, m.t(R.string.action_close_tab), m.tabs::close);
     if (!m.historyOps.undo.isEmpty())
-      s.item("Deshacer", () -> m.historyOps.run(false));
+      s.item(Simbolo.UNDO, m.t(R.string.action_undo), () -> m.historyOps.run(false));
     if (!m.historyOps.redo.isEmpty())
-      s.item("Rehacer", () -> m.historyOps.run(true));
+      s.item(Simbolo.REDO, m.t(R.string.action_redo), () -> m.historyOps.run(true));
     if (m.local == null) {
       s.popup();
       return;
     }
-    s.item(m.multi ? "Terminar selección" : "Seleccionar varios", () -> {
-      if (m.multi)
-        m.clear();
-      else
-        m.multi = true;
-      m.refresh();
-    });
+    s.item(Simbolo.SELECT,
+        m.t(m.multi ? R.string.action_finish_selection : R.string.action_select_multiple), () -> {
+          if (m.multi)
+            m.clear();
+          else
+            m.multi = true;
+          m.refresh();
+        });
     s.separator();
     if (m.inside()) {
       if (!m.selected.isEmpty())
-        s.item("Extraer selección", () -> Comprimido.extract(m));
+        s.item(Simbolo.EXTRACT, m.t(R.string.action_extract_selection), () -> Comprimido.extract(m));
       if (a != null && a.folder)
-        s.item("Abrir en pestaña nueva", () -> m.tabs.add(a.file));
-      s.item("Apariencia…", this::appearance);
+        s.item(Simbolo.NEW_TAB, m.t(R.string.action_open_in_new_tab), () -> m.tabs.add(a.file));
+      s.item(Simbolo.APPEARANCE, m.t(R.string.action_appearance_ellipsis), this::appearance);
       s.popup();
       return;
     }
     if (m.bin()) {
       if (!m.selected.isEmpty()) {
-        s.item("Restaurar", () -> batch("restore", m.selected, null));
-        s.item("Eliminar definitivamente…", () -> confirm(new ArrayList<>(m.selected)));
+        s.item(Simbolo.RESTORE, m.t(R.string.action_restore), () -> batch("restore", m.selected, null));
+        s.item(Simbolo.TRASH, m.t(R.string.action_delete_permanently_ellipsis),
+            () -> confirm(new ArrayList<>(m.selected)));
       }
-      s.item("Vaciar Papelera…", () -> confirm(null));
+      s.item(Simbolo.TRASH, m.t(R.string.action_empty_trash_ellipsis), () -> confirm(null));
     } else {
       if (!m.selected.isEmpty()) {
-        s.item("Etiquetas…", m.tags::edit);
+        s.item(Simbolo.TAGS, m.t(R.string.action_tags_ellipsis), m.tags::edit);
         if (m.selected.size() > 1) {
-          s.item("Renombrar varios…", this::rename);
-          s.item("Compartir…", this::share);
+          s.item(Simbolo.RENAME, m.t(R.string.action_bulk_rename_ellipsis), this::rename);
+          s.item(Simbolo.SHARE, m.t(R.string.action_share_ellipsis), this::share);
         }
-        s.item("Copiar", () -> clipboard(false));
-        s.item("Cortar", () -> clipboard(true));
-        s.item("Duplicar", () -> batch("duplicate", m.selected, null));
-        s.item("Enviar a la Papelera", () -> batch("trash", m.selected, null));
+        s.item(Simbolo.COPY, m.t(R.string.action_copy), () -> clipboard(false));
+        s.item(Simbolo.CUT, m.t(R.string.action_cut), () -> clipboard(true));
+        s.item(Simbolo.DUPLICATE, m.t(R.string.action_duplicate),
+            () -> batch("duplicate", m.selected, null));
+        s.item(Simbolo.TRASH, m.t(R.string.action_move_to_trash),
+            () -> batch("trash", m.selected, null));
       }
       if (a != null && m.selected.size() == 1) {
         s.separator();
-        s.item("Renombrar…",
+        s.item(Simbolo.RENAME, m.t(R.string.action_rename_ellipsis),
             ()
-                -> m.input("Renombrar", a.name,
+                -> m.input(m.t(R.string.action_rename), a.name,
                     n -> one("move", a.file, new File(a.file.getParentFile(), n))));
         if (a.folder)
-          s.item("Abrir en pestaña nueva", () -> m.tabs.add(a.file));
+          s.item(Simbolo.NEW_TAB, m.t(R.string.action_open_in_new_tab), () -> m.tabs.add(a.file));
         if (!a.folder) {
-          s.item("Vista rápida", () -> m.quick.show(a));
-          s.item("Abrir con…", () -> open(a, false));
-          s.item("Compartir…", () -> open(a, true));
+          s.item(Simbolo.EYE, m.t(R.string.action_quick_look), () -> m.quick.show(a));
+          s.item(Simbolo.OPEN, m.t(R.string.action_open_with_ellipsis), () -> open(a, false));
+          s.item(Simbolo.SHARE, m.t(R.string.action_share_ellipsis), () -> open(a, true));
           if (Reglas.comprimido(a.name)) {
-            s.item("Explorar contenido", () -> m.go(a.file));
-            s.item("Extraer en carpeta",
+            s.item(Simbolo.FOLDER, m.t(R.string.action_browse_archive), () -> m.go(a.file));
+            s.item(Simbolo.EXTRACT, m.t(R.string.action_extract_to_folder),
                 ()
-                    -> one(
-                        "extract", a.file, new File(a.file.getParentFile(), a.name + " extraído")));
+                    -> one("extract", a.file,
+                        new File(a.file.getParentFile(),
+                            m.t(R.string.extracted_folder_name, a.name))));
           }
         }
-        for (String ext : new String[] {"zip", "7z"})
-          s.item("Comprimir en " + ext.toUpperCase(Locale.ROOT),
-              () -> one(ext, a.file, new File(a.file.getParentFile(), a.name + "." + ext)));
-        s.item("Información", () -> info(a));
+        s.item(Simbolo.COMPRESS, m.t(R.string.action_compress_zip),
+            () -> one("zip", a.file, new File(a.file.getParentFile(), a.name + ".zip")));
+        s.item(Simbolo.COMPRESS, m.t(R.string.action_compress_7z),
+            () -> one("7z", a.file, new File(a.file.getParentFile(), a.name + ".7z")));
+        s.item(Simbolo.INFO, m.t(R.string.action_properties), () -> info(a));
       }
       s.separator();
       if (!m.virtual(m.dir)) {
         if (!m.clip.isEmpty())
-          s.item("Pegar aquí", this::paste);
-        s.item("Nueva carpeta…",
+          s.item(Simbolo.PASTE, m.t(R.string.action_paste_here), this::paste);
+        s.item(Simbolo.NEW_FOLDER, m.t(R.string.action_new_folder_ellipsis),
             ()
-                -> m.input("Nueva carpeta", "Carpeta sin título",
+                -> m.input(m.t(R.string.action_new_folder),
+                    m.t(R.string.default_new_folder_name),
                     n -> one("mkdir", m.dir, new File(m.dir, n))));
         String key = m.dir.getPath();
         boolean exists = m.prefs.contains(key);
-        s.item(exists ? "Quitar de Favoritos" : "Añadir a Favoritos", () -> {
-          SharedPreferences.Editor ed = m.prefs.edit();
-          if (exists)
-            ed.remove(key);
-          else
-            ed.putBoolean(key, true);
-          ed.apply();
-          m.refresh();
-        });
+        s.item(Simbolo.FAVORITES,
+            m.t(exists ? R.string.action_remove_favorite : R.string.action_add_favorite), () -> {
+              SharedPreferences.Editor ed = m.prefs.edit();
+              if (exists)
+                ed.remove(key);
+              else
+                ed.putBoolean(key, true);
+              ed.apply();
+              m.refresh();
+            });
       }
     }
     if (!m.bin())
-      s.item(m.hidden ? "Ocultar archivos ocultos" : "Mostrar archivos ocultos", () -> {
-        m.hidden = !m.hidden;
-        m.refresh();
-      });
-    s.item("Apariencia…", this::appearance);
-    s.item("Acerca de", m::about);
+      s.item(Simbolo.EYE,
+          m.t(m.hidden ? R.string.action_hide_hidden : R.string.action_show_hidden), () -> {
+            m.hidden = !m.hidden;
+            m.refresh();
+          });
+    s.item(Simbolo.APPEARANCE, m.t(R.string.action_appearance_ellipsis), this::appearance);
+    s.item(Simbolo.INFO, m.t(R.string.action_about), m::about);
     s.popup();
   }
   void appearance() {
-    Marco.Sheet s = m.new Sheet("Apariencia");
+    Marco.Sheet s = m.new Sheet(m.t(R.string.appearance_title));
+    s.body.addView(m.section(m.t(R.string.appearance_style_section)));
+    for (String est : new String[] {Tema.MAC, Tema.WIN11}) {
+      String label = Textos.estiloTema(m.ui, est);
+      s.item(Simbolo.APPEARANCE,
+          est.equals(m.estiloTema) ? m.t(R.string.menu_checked, label) : label, () -> {
+            m.guardarEstilo(est);
+            m.refresh();
+          });
+    }
+    s.separator();
+    s.body.addView(m.section(m.t(R.string.appearance_mode_section)));
     for (String modo : new String[] {Tema.CLARO, Tema.OSCURO, Tema.AUTO}) {
-      s.item((modo.equals(m.modoTema) ? "✓ " : "") + Tema.etiqueta(modo), () -> {
-        m.guardarTema(modo);
-        m.refresh();
-      });
+      String label = Textos.modoTema(m.ui, modo);
+      s.item(Simbolo.APPEARANCE,
+          modo.equals(m.modoTema) ? m.t(R.string.menu_checked, label) : label, () -> {
+            m.guardarTema(modo);
+            m.refresh();
+          });
     }
     s.open();
   }
@@ -168,7 +194,7 @@ class Acciones {
     m.cut = move;
     m.clear();
     m.refresh();
-    m.msg("Elige el destino y pulsa Pegar");
+    m.msg(m.t(R.string.msg_choose_destination_paste));
   }
   void paste() {
     batch(m.cut ? "move" : "copy", m.clip, m.dir);
@@ -188,9 +214,10 @@ class Acciones {
       i.setDataAndType(uri, type);
     i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
     try {
-      m.startActivity(Intent.createChooser(i, share ? "Compartir" : "Abrir con"));
+      m.startActivity(
+          Intent.createChooser(i, m.t(share ? R.string.action_share : R.string.action_open_with)));
     } catch (Exception e) {
-      m.msg("No hay una aplicación compatible");
+      m.msg(m.t(R.string.msg_no_compatible_app));
     }
   }
   View preview(Entrada a) {
@@ -200,7 +227,8 @@ class Acciones {
     image.setMaxHeight(m.dp(230));
     l.addView(image, F, W);
     l.addView(m.title(a.name));
-    l.addView(m.label(a.type + " · " + m.bytes(a.size) + " · " + a.date));
+    l.addView(m.label(m.t(R.string.meta_type_size_date, Textos.tipoEntrada(m.ui, a),
+        m.bytes(a.size), a.date)));
     TextView text = m.label("");
     l.addView(text);
     m.previewPool.execute(() -> {
@@ -222,10 +250,10 @@ class Acciones {
             m.runOnUiThread(
                 ()
                     -> text.setText(
-                        t.contains("\0") || t.contains("�") ? "Sin vista previa de texto" : t));
+                        t.contains("\0") || t.contains("�") ? m.t(R.string.preview_no_text) : t));
           }
       } catch (Exception e) {
-        m.runOnUiThread(() -> text.setText("Vista previa no disponible"));
+        m.runOnUiThread(() -> text.setText(m.t(R.string.preview_unavailable)));
       }
     });
     return m.scroll(l);
@@ -237,7 +265,7 @@ class Acciones {
   String all = "";
   void job(String name, Task task) {
     if (!Trabajo.estado.iniciar()) {
-      m.msg("Ya hay una operación en curso");
+      m.msg(m.t(R.string.msg_operation_in_progress));
       return;
     }
 
@@ -251,11 +279,13 @@ class Acciones {
           try {
             m.startForegroundService(new Intent(m, Trabajo.class));
           } catch (IllegalStateException | SecurityException e) {
-            m.msg("No se pudo iniciar el servicio");
+            m.msg(m.t(R.string.msg_service_start_failed));
           }
         }
         long n = Motor.control(2);
-        m.progress.setText(canceled ? "Cancelando…" : name + " · " + m.bytes(n) + " · Cancelar");
+        m.progress.setText(canceled
+                ? m.t(R.string.canceling)
+                : m.t(R.string.progress_cancel, name, m.bytes(n)));
         m.progress.setVisibility(View.VISIBLE);
         handler.postDelayed(this, 300);
       }
@@ -281,10 +311,11 @@ class Acciones {
           if (m.isDestroyed())
             return;
           m.enter(m.dir);
-          Marco.Sheet error =
-              m.new Sheet(canceled ? "Operación cancelada" : "No se pudo completar");
-          error.body.addView(m.label(String.valueOf(e.getMessage())));
-          error.action("Cerrar", () -> {});
+          Marco.Sheet error = m.new Sheet(m.t(canceled
+                  ? R.string.operation_canceled_title
+                  : R.string.operation_failed_title));
+          error.body.addView(m.label(Textos.error(m.ui, e)));
+          error.primaryAction(m.t(R.string.action_close), () -> {});
           error.open();
         });
       }
@@ -295,23 +326,25 @@ class Acciones {
       return all;
     BlockingQueue<String> answer = new ArrayBlockingQueue<>(1);
     m.runOnUiThread(() -> {
-      Marco.Sheet s = m.new Sheet("Ya existe " + f.getName());
-      s.body.addView(m.label(f.getPath()
-          + "\nReemplazar sustituye todo el contenido del destino. No se puede deshacer."));
+      Marco.Sheet s = m.new Sheet(m.t(R.string.conflict_title, f.getName()));
+      s.body.addView(m.label(m.t(R.string.conflict_body, f.getPath())));
       CheckBox apply = new CheckBox(m.ui);
-      apply.setText("Aplicar a todos");
-      apply.setContentDescription("Aplicar a todos");
+      String applyLabel = m.t(R.string.apply_to_all);
+      apply.setText(applyLabel);
+      apply.setContentDescription(applyLabel);
       apply.setTextColor(m.ink);
       m.estiloCheck(apply, m.blue);
       s.body.addView(apply);
-      String[] labels = {"Reemplazar", "Conservar ambos", "Omitir"};
-      int i = 0;
-      for (String key : new String[] {"replace", "both", "skip"})
-        s.action(labels[i++], () -> {
+      int[] labelIds = {R.string.action_replace, R.string.action_keep_both, R.string.action_skip};
+      String[] keys = {"replace", "both", "skip"};
+      for (int i = 0; i < keys.length; i++) {
+        String key = keys[i];
+        s.action(m.t(labelIds[i]), i == 0, () -> {
           if (apply.isChecked())
             all = key;
           answer.offer(key);
         });
+      }
       s.dialog.setOnCancelListener(d -> {
         canceled = true;
         answer.offer("skip");
@@ -323,20 +356,20 @@ class Acciones {
       if (a != null)
         return a;
     }
-    throw new IOException("Ventana cerrada");
+    throw new ErrorCodigo("window_closed");
   }
   void batch(String action, Collection<File> files, File destination) {
     List<File> items = new ArrayList<>(files);
     boolean paste = files == m.clip || action.equals("drop");
-    job("Procesando " + items.size() + " elementos", () -> {
+    job(Textos.procesando(m.ui, items.size()), () -> {
       if (paste
           && (!destination.isDirectory() || !destination.equals(destination.getCanonicalFile())))
-        throw new IOException("Destino no disponible");
+        throw new ErrorCodigo("destination_unavailable");
       List<File> completed = new ArrayList<>();
       Map<String, Map<File, File>> changes = new LinkedHashMap<>();
       for (File src : items) {
         if (canceled)
-          throw new IOException("Se conservan las operaciones terminadas.");
+          throw new ErrorCodigo("completed_operations_kept");
         String kind = action.equals("drop")
             ? (Estado.mover(src, destination, m.home) ? "move" : "copy")
             : action;
@@ -359,12 +392,12 @@ class Acciones {
         }
         try {
           if (Reglas.bloqueado(src.getPath()) || Reglas.bloqueado(dst.getPath()))
-            throw new IOException("Android restringe esta ubicación");
+            throw new ErrorCodigo("restricted_folder");
           Object r = Motor.call(op, src, dst.getPath(), policy);
           if ("conflict".equals(r)) {
             policy = resolve(dst);
             if (canceled)
-              throw new IOException("Se conservan los cambios anteriores.");
+              throw new ErrorCodigo("previous_changes_kept");
             if (policy.equals("skip"))
               continue;
             r = Motor.call(op, src, dst.getPath(), policy);
@@ -398,7 +431,7 @@ class Acciones {
         m.historyOps.redo.clear();
         m.historyOps.ocultar();
         for (Cambios change : history) m.historyOps.registrar(change);
-        m.msg(Reglas.procesados(completed.size()));
+        m.msg(Textos.procesados(m.ui, completed.size()));
       };
     });
   }
@@ -406,11 +439,12 @@ class Acciones {
     return ((Number) Motor.call("size", f, "", "")).longValue();
   }
   void confirm(List<File> initial) {
-    job("Calculando tamaño", () -> {
+    Locale activeLocale = Textos.locale(m.ui);
+    job(m.t(R.string.calculating_size), () -> {
       List<File> files = new ArrayList<>();
       if (initial == null) {
         List<Entrada> entries = new ArrayList<>();
-        m.load(m.trash, entries, Collections.emptySet(), 0, true, 0, false);
+        m.load(m.trash, entries, Collections.emptySet(), 0, true, 0, false, activeLocale);
         for (Entrada a : entries) files.add(a.file);
       } else
         files.addAll(initial);
@@ -419,12 +453,13 @@ class Acciones {
       long bytes = total;
       return () -> {
         if (files.isEmpty()) {
-          m.msg("Papelera vacía");
+          m.msg(m.t(R.string.msg_trash_empty));
           return;
         }
-        Marco.Sheet s = m.new Sheet("¿Eliminar definitivamente? No se puede deshacer.");
-        s.body.addView(m.label(files.size() + " elementos · " + m.bytes(bytes)));
-        s.action("Eliminar", () -> job("Eliminando", () -> {
+        Marco.Sheet s = m.new Sheet(m.t(R.string.confirm_delete_title));
+        s.body.addView(m.label(m.t(
+            R.string.confirm_delete_detail, Textos.elementos(m.ui, files.size()), m.bytes(bytes))));
+        s.primaryAction(m.t(R.string.action_delete), () -> job(m.t(R.string.deleting), () -> {
           for (File f : files) {
             Motor.call("delete", f, "", "");
             m.tags.remove(f);
@@ -432,31 +467,33 @@ class Acciones {
           }
           return () -> m.enter(m.dir);
         }));
-        s.action("Cancelar", () -> {});
+        s.action(m.t(R.string.action_cancel), () -> {});
         s.open();
       };
     });
   }
   void info(Entrada a) {
-    job("Información", () -> {
+    job(m.t(R.string.action_properties), () -> {
       long size = size(a.file);
       return () -> {
         Marco.Sheet s = m.new Sheet(a.name);
-        s.body.addView(m.label(a.file.getPath() + "\n" + a.date + " · " + m.bytes(size)));
+        s.body.addView(m.label(m.t(R.string.info_detail, a.file.getPath(), a.date, m.bytes(size))));
         s.open();
       };
     });
   }
   void folder() {
     File parent = m.dir;
-    m.input("Nueva carpeta", "Carpeta sin título", n -> one("mkdir", parent, new File(parent, n)));
+    m.input(m.t(R.string.action_new_folder), m.t(R.string.default_new_folder_name),
+        n -> one("mkdir", parent, new File(parent, n)));
   }
   void rename() {
     Entrada a = m.focus;
     if (m.selected.size() > 1)
       m.historyOps.rename();
     else if (a != null)
-      m.input("Renombrar", a.name, n -> one("move", a.file, new File(a.file.getParentFile(), n)));
+      m.input(m.t(R.string.action_rename), a.name,
+          n -> one("move", a.file, new File(a.file.getParentFile(), n)));
   }
   void share() {
     List<File> files = new ArrayList<>(m.selected);
@@ -471,20 +508,20 @@ class Acciones {
           uris.add(Lectura.uri(f));
       m.runOnUiThread(() -> {
         if (uris.isEmpty() || uris.size() != files.size()) {
-          m.msg("Selecciona solo archivos");
+          m.msg(m.t(R.string.msg_select_files_only));
           return;
         }
         Intent intent = new Intent(Intent.ACTION_SEND_MULTIPLE)
                             .setType("*/*")
                             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        ClipData data = ClipData.newRawUri("Archivos", uris.get(0));
+        ClipData data = ClipData.newRawUri(m.t(R.string.app_name), uris.get(0));
         for (int i = 1; i < uris.size(); i++) data.addItem(new ClipData.Item(uris.get(i)));
         intent.setClipData(data);
         intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
         try {
-          m.startActivity(Intent.createChooser(intent, "Compartir"));
+          m.startActivity(Intent.createChooser(intent, m.t(R.string.action_share)));
         } catch (Exception e) {
-          m.msg("No se pudo compartir");
+          m.msg(m.t(R.string.msg_share_failed));
         }
       });
     });

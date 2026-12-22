@@ -5,10 +5,9 @@ fn entries(p: &Path) -> Result<Vec<ar::ArchiveEntry>> {
     for item in &items {
         check()?;
         let name = item.path.replace('\\', "/");
-        ensure!(
-            !name.starts_with('/') && !name.contains(':') && !name.split('/').any(|s| s == ".."),
-            "Ruta peligrosa en el comprimido"
-        )
+        if name.starts_with('/') || name.contains(':') || name.split('/').any(|s| s == "..") {
+            return Err(err_code("unsafe_archive_path"));
+        }
     }
     Ok(items)
 }
@@ -45,22 +44,25 @@ pub fn make(op: &str, p: &Path, q: &Path) -> Result<()> {
                 &cancel,
             )?;
         }
-        _ => bail!("Formato desconocido"),
+        _ => return Err(err_code("unknown_format")),
     }
     Ok(())
 }
 
 pub fn partial(p: &Path, q: &Path, selection: &str) -> Result<()> {
     let paths: Vec<String> = serde_json::from_str(selection)?;
-    ensure!(!paths.is_empty(), "Selecciona elementos");
+    if paths.is_empty() {
+        return Err(err_code("no_items_selected"));
+    }
     let tmp = q.with_file_name("contenido");
     for name in &paths {
         check()?;
-        ensure!(
-            name.split('/')
-                .all(|n| !matches!(n, "" | "." | "..") && !n.contains(['\\', ':'])),
-            "Ruta inválida"
-        );
+        if !name
+            .split('/')
+            .all(|n| !matches!(n, "" | "." | "..") && !n.contains(['\\', ':']))
+        {
+            return Err(err_code("invalid_path"));
+        }
     }
     entries(p)?;
     fs::create_dir(&tmp)?;

@@ -58,7 +58,7 @@ class Fuentes {
   }
   Bitmap obtener(Miniaturas mini, Entrada a, boolean wide, CancellationSignal signal, long inicio)
       throws Exception {
-    if (a.type.equals("APK")) {
+    if (a.ext.equals("APK")) {
       android.content.pm.PackageManager pm = m.getPackageManager();
       android.content.pm.PackageInfo pkg = pm.getPackageArchiveInfo(a.file.getPath(), 0);
       pkg.applicationInfo.sourceDir = pkg.applicationInfo.publicSourceDir = a.file.getPath();
@@ -69,7 +69,7 @@ class Fuentes {
       tiempo("apk", inicio);
       return b;
     }
-    if (a.type.equals("PDF")) {
+    if (a.ext.equals("PDF")) {
       Bitmap b = mini.page(a);
       tiempo("pdf", inicio);
       return b;

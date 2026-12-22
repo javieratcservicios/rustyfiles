@@ -11,12 +11,12 @@ final class Papelera {
     for (File v : volumes)
       if (src.toPath().startsWith(v.toPath()) && !src.equals(v))
         return new File(v, NOMBRE);
-    throw new IOException("Volumen no disponible");
+    throw new ErrorCodigo("volume_unavailable");
   }
   static File preparar(File raiz, File origen) throws IOException {
     Files.createDirectories(raiz.toPath());
     if (Files.isSymbolicLink(raiz.toPath()))
-      throw new IOException("Papelera inválida");
+      throw new ErrorCodigo("invalid_trash");
     new File(raiz, ".nomedia").createNewFile();
     File id = new File(raiz, UUID.randomUUID().toString());
     File datos = new File(id, "datos");
@@ -24,7 +24,7 @@ final class Papelera {
     Files.createDirectory(id.toPath());
     try {
       if (!datos.mkdir())
-        throw new IOException("No se pudo preparar la Papelera");
+        throw new ErrorCodigo("trash_prepare_failed");
       try (FileOutputStream out = new FileOutputStream(new File(id, "ruta"))) {
         out.write(origen.getAbsolutePath().getBytes(UTF_8));
         out.getFD().sync();
@@ -41,14 +41,14 @@ final class Papelera {
     File id = elemento.getParentFile().getParentFile();
     File f = new File(new String(Files.readAllBytes(new File(id, "ruta").toPath()), UTF_8));
     if (!f.isAbsolute() || !f.getName().equals(elemento.getName()))
-      throw new IOException("Ruta de restauración dañada");
+      throw new ErrorCodigo("corrupt_restore_path");
     File bin = id.getParentFile();
     if (bin.getName().equals(NOMBRE)
         && (!f.toPath().startsWith(bin.getParentFile().toPath())
             || f.toPath().startsWith(bin.toPath())))
-      throw new IOException("Volumen incorrecto");
+      throw new ErrorCodigo("wrong_volume");
     if (!f.getCanonicalFile().equals(f) || Reglas.bloqueado(f.getPath()))
-      throw new IOException("Ruta no válida");
+      throw new ErrorCodigo("invalid_path");
     Files.createDirectories(f.getParentFile().toPath());
     return f;
   }

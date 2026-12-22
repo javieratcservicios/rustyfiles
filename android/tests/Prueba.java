@@ -14,10 +14,6 @@ class Motor {
     assert Reglas.avance(25000, 10000, 30000) == 30000;
     assert Reglas.avance(Integer.MAX_VALUE, 10000, Integer.MAX_VALUE) == Integer.MAX_VALUE;
     assert Reglas.avance(0, 10000, -1) == 0;
-    assert Reglas.procesados(1).equals("1 elemento procesado");
-    assert Reglas.procesados(2).equals("2 elementos procesados");
-    assert Reglas.seleccionados(1).equals("1 seleccionado");
-    assert Reglas.seleccionados(0).equals("0 seleccionados");
     assert Reglas.nombre("Vídeo 📁.txt");
     for (String n : new String[] {"..", ".", "a/b", " ", "a\\b"}) assert !Reglas.nombre(n);
     assert Reglas.bloqueado("/storage/emulated/0/Android/OBB/a");
@@ -92,12 +88,12 @@ class Motor {
             new String(run(request.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8);
         assert answer.contains("café📁.txt") : answer;
         control(1);
-        assert new String(run(request.getBytes())).contains("cancelada");
+        assert new String(run(request.getBytes())).contains("\"code\":\"canceled\"");
         control(3);
         String live = request.replace("search", "searchLive");
         assert new String(run(live.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8)
             .contains("café📁.txt");
-        assert new String(run(request.getBytes())).contains("cancelada");
+        assert new String(run(request.getBytes())).contains("\"code\":\"canceled\"");
         System.out.println("Reglas y JNI correctos");
       }
     } finally {

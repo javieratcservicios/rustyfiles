@@ -188,7 +188,21 @@ caso!(parcial_y_escape,root,f,_name,{
  let r=f(r#"partial:["d/a"]"#,"p.zip",if evil {"mal"}else{"bien"},"");
  assert_eq!(r.is_err(),evil);
  }
- assert!(!root.join("mal").exists() && !root.join("bien/b").exists());
- assert_eq!(fs::read(root.join("bien/d/a"))?,b"texto");
- assert!(f(r#"partial:["../fuga"]"#,"p.zip","otro","").is_err());
+    assert!(!root.join("mal").exists() && !root.join("bien/b").exists());
+    assert_eq!(fs::read(root.join("bien/d/a"))?,b"texto");
+    assert!(f(r#"partial:["../fuga"]"#,"p.zip","otro","").is_err());
 });
+#[test]
+fn codigos_de_error() {
+    let e = err_code("restricted_folder");
+    let v = puente::error_json(&e);
+    assert_eq!(v["code"], "restricted_folder");
+    assert_eq!(v["args"], json!([]));
+    let e2 = err_args("replace_recovery_failed", vec!["a".into(), "/b".into(), "c".into()]);
+    let v2 = puente::error_json(&e2);
+    assert_eq!(v2["code"], "replace_recovery_failed");
+    assert_eq!(v2["args"], json!(["a", "/b", "c"]));
+    let io_e: anyhow::Error = std::io::Error::from_raw_os_error(libc::ENOSPC).into();
+    let v3 = puente::error_json(&io_e);
+    assert_eq!(v3["code"], "storage_full");
+}

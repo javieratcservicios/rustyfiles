@@ -73,7 +73,7 @@ class Pantalla implements View.OnAttachStateChangeListener {
     v.setAlpha(1f);
     if (b == null) {
       v.setImageResource(android.R.drawable.ic_dialog_alert);
-      v.setContentDescription("Imagen no disponible");
+      v.setContentDescription(m.t(R.string.cd_image_unavailable));
     } else
       v.setImageBitmap(b);
   }

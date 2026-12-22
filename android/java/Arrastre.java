@@ -25,7 +25,8 @@ class Arrastre {
       View v = source;
       source = null;
       v.startDragAndDrop(
-          ClipData.newPlainText("Carpetas", "Archivos"), new View.DragShadowBuilder(v), this, 0);
+          ClipData.newPlainText(m.t(R.string.app_name), m.t(R.string.app_name)),
+          new View.DragShadowBuilder(v), this, 0);
     }
   }
   void scroll(View v, DragEvent event) {
@@ -63,12 +64,14 @@ class Arrastre {
           long moves = files.stream().filter(a -> Estado.mover(a, f, m.home)).count();
           over = v;
           v.setAlpha(.55f);
-          m.status.setText((trash                          ? "Enviar a "
-                                   : moves == files.size() ? "Mover a "
-                                   : moves == 0            ? "Copiar a "
-                                                           : "Mover " + moves + " y copiar "
-                                       + (files.size() - moves) + " a ")
-              + m.name(f));
+          String targetName = m.name(f);
+          m.status.setText(trash
+                  ? m.t(R.string.drag_move_to_trash, targetName)
+                  : moves == files.size()
+                  ? m.t(R.string.drag_move_to, targetName)
+                  : moves == 0
+                  ? m.t(R.string.drag_copy_to, targetName)
+                  : m.t(R.string.drag_move_and_copy_to, moves, files.size() - moves, targetName));
           if (open != null && !trash) {
             pending = () -> {
               if (over == v && v.isAttachedToWindow()) {

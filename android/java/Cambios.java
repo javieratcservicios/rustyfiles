@@ -20,10 +20,10 @@ class Cambios {
           || !names.add(b.getPath().toLowerCase(Locale.ROOT))
           || (!map.containsKey(b) && Files.exists(b.toPath(), LinkOption.NOFOLLOW_LINKS))
           || !a.exists() || !a.equals(a.getCanonicalFile()) || !b.equals(b.getCanonicalFile()))
-        throw new IOException("Nombre inválido, repetido u ocupado · " + b);
+        throw new ErrorCodigo("invalid_duplicate_or_busy_name", b.getPath());
       for (File p = a.getParentFile(); p != null; p = p.getParentFile())
         if (map.containsKey(p))
-          throw new IOException("Selecciona solo la carpeta superior");
+          throw new ErrorCodigo("select_parent_folder_only");
       temp.put(a, new File(a.getParentFile(), ".carpetas-" + UUID.randomUUID()));
     }
     Deque<File[]> log = new ArrayDeque<>();
@@ -44,7 +44,7 @@ class Cambios {
           failed += " " + pair[0];
         }
       if (!failed.isEmpty())
-        throw new IOException("Recuperación pendiente en" + failed, e);
+        throw new ErrorCodigo("pending_recovery", e, failed.trim());
       throw e;
     }
   }
@@ -65,16 +65,16 @@ class Cambios {
     while (!todo.isEmpty()) {
       File f = todo.pop();
       if (!f.exists())
-        throw new IOException("El elemento ya no está disponible · " + f);
+        throw new ErrorCodigo("item_no_longer_available", f.getPath());
       BasicFileAttributes a =
           Files.readAttributes(f.toPath(), BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
       if (a.isSymbolicLink())
-        throw new IOException("Enlace no permitido");
+        throw new ErrorCodigo("symlink_not_allowed");
       result.put(f, a.fileKey() + "|" + a.size() + "|" + a.lastModifiedTime());
       if (a.isDirectory()) {
         File[] children = f.listFiles();
         if (children == null)
-          throw new IOException("Carpeta inaccesible");
+          throw new ErrorCodigo("inaccessible_folder");
         Collections.addAll(todo, children);
       }
     }
@@ -98,7 +98,7 @@ class Cambios {
   }
   Map<File, File> aplicar(List<File> roots, Traslado move) throws Exception {
     if (stamp == null || !stamp.equals(sello(reverse.keySet())))
-      throw new IOException("El contenido cambió. Se conserva sin cambios.");
+      throw new ErrorCodigo("content_changed_unmodified");
     boolean copy = Arrays.asList("copy", "duplicate", "mkdir").contains(kind);
     boolean send = copy && !undone || kind.equals("trash") && undone;
     boolean restore = copy && undone || kind.equals("trash") && !undone;
@@ -106,7 +106,7 @@ class Cambios {
     try {
       for (File a : reverse.keySet()) {
         if (kind.equals("mkdir") && Objects.requireNonNull(a.list()).length != 0)
-          throw new IOException("La carpeta contiene archivos");
+          throw new ErrorCodigo("folder_not_empty");
         File b = send ? Papelera.preparar(Papelera.raiz(roots, a), a)
             : restore ? Papelera.original(a)
                       : reverse.get(a);
@@ -115,7 +115,7 @@ class Cambios {
       if (plan.size() == 1) {
         File a = plan.keySet().iterator().next(), b = plan.get(a);
         if (b.exists() || !b.equals(b.getCanonicalFile()))
-          throw new IOException("Destino ocupado o inválido · " + b);
+          throw new ErrorCodigo("destination_busy_or_invalid", b.getPath());
         move.mover(a, b);
       } else
         lote(plan, move);

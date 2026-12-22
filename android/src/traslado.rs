@@ -13,7 +13,9 @@ struct Firma {
 }
 fn firma(p: &Path) -> Result<Firma> {
     let m = p.symlink_metadata()?;
-    ensure!(m.is_file() || m.is_dir(), "Tipo no compatible");
+    if !(m.is_file() || m.is_dir()) {
+        return Err(err_code("unsupported_type"));
+    }
     Ok(Firma {
         dir: m.is_dir(),
         dev: m.dev(),
@@ -36,7 +38,9 @@ impl Inventario {
     pub fn verificar(&self) -> Result<()> {
         for (path, old) in &self.0 {
             check()?;
-            ensure!(firma(path)? == *old, "El origen cambió durante la copia");
+            if firma(path)? != *old {
+                return Err(err_code("source_changed"));
+            }
         }
         Ok(())
     }
@@ -44,13 +48,14 @@ impl Inventario {
         for (path, old) in self.0.into_iter().rev() {
             let now = firma(&path)?;
             if old.dir {
-                ensure!(
-                    old.ino == now.ino && old.dev == now.dev,
-                    "Carpeta modificada"
-                );
+                if old.ino != now.ino || old.dev != now.dev {
+                    return Err(err_code("folder_modified"));
+                }
                 fs::remove_dir(path)?;
             } else {
-                ensure!(old == now, "Archivo modificado. Se conserva la copia");
+                if old != now {
+                    return Err(err_code("file_modified_copy_kept"));
+                }
                 fs::remove_file(path)?;
             }
         }

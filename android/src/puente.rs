@@ -1,5 +1,31 @@
 use super::*;
 use std::ffi::{CString, c_void};
+pub(crate) fn error_json(e: &anyhow::Error) -> Value {
+    if let Some(app) = e.downcast_ref::<AppError>() {
+        return json!({"error": app.code, "code": app.code, "args": app.args});
+    }
+    if let Some(io) = e.downcast_ref::<std::io::Error>() {
+        let code = match io.raw_os_error() {
+            Some(libc::ENOSPC) => "storage_full",
+            Some(libc::EROFS) => "read_only_fs",
+            Some(libc::ENOTEMPTY) => "directory_not_empty",
+            _ => match io.kind() {
+                std::io::ErrorKind::NotFound => "not_found",
+                std::io::ErrorKind::PermissionDenied => "permission_denied",
+                std::io::ErrorKind::AlreadyExists => "already_exists",
+                _ => "io_error",
+            },
+        };
+        let args = if matches!(code, "storage_full" | "read_only_fs" | "directory_not_empty") {
+            vec![]
+        } else {
+            vec![io.to_string()]
+        };
+        return json!({"error": code, "code": code, "args": args});
+    }
+    let msg = e.to_string();
+    json!({"error": msg, "code": "operation_failed", "args": [msg]})
+}
 // Pass UTF-8 byte[] over JNI instead of Modified UTF-8 jstring so supplementary code points survive intact.
 #[unsafe(no_mangle)]
 unsafe extern "C" fn operar(input: *const u8, len: usize) -> *mut std::ffi::c_char {
@@ -10,7 +36,7 @@ unsafe extern "C" fn operar(input: *const u8, len: usize) -> *mut std::ffi::c_ch
             .and_then(run)
         {
             Ok(v) => json!({"value":v}),
-            Err(e) => json!({"error":e.to_string()}),
+            Err(e) => error_json(&e),
         };
         CString::new(response.to_string()).unwrap().into_raw()
     })

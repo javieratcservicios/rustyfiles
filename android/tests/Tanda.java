@@ -82,16 +82,16 @@ class Tanda {
                   + Diseno.anchoColumna(false, 3)
               == 180;
     });
-    test("traducciones, conteos y símbolos", () -> {
-      assert Diseno.nombre("Download").equals("Descargas");
-      assert Diseno.simbolo("Camera").equals("Cámara");
-      assert Diseno.simbolo("Trabajo").equals("Trabajo");
+    test("claves internas, conteos y símbolos", () -> {
+      assert Diseno.carpetaConocida("Download").equals("downloads");
+      assert Diseno.carpetaConocida("Documents").equals("documents");
+      assert Diseno.carpetaConocida("Otra").isEmpty();
+      assert Diseno.simbolo("Camera").equals("camera");
+      assert Diseno.simbolo("Trabajo").equals("work");
       assert Diseno.simbolo("Otra").isEmpty();
       String[] children = {"a", "b", ".oculto", Papelera.NOMBRE};
       assert Diseno.contar(children, false) == 2;
       assert Diseno.contar(children, true) == 3;
-      assert Diseno.cantidad(1253).equals("1,253 elementos");
-      assert Diseno.cantidad(1).equals("1 elemento");
     });
     test("registro inaccesible",
         () -> { assert new Cambios("move", Map.of(file("a"), file("ausente"))).stamp == null; });
@@ -212,7 +212,7 @@ class Tanda {
       tercero.run();
       assert cierres[2] == 0;
     });
-    test("apariencia guardada y resolución de modos", () -> {
+    test("apariencia guardada y resolución de estilos y modos", () -> {
       Map<String, String> datos = new HashMap<>();
       Tema.Almacen almacen = new Tema.Almacen() {
         public String leer(String clave) {
@@ -223,35 +223,60 @@ class Tanda {
         }
       };
       assert Tema.leer(almacen).equals(Tema.CLARO);
+      assert Tema.leerEstilo(almacen).equals(Tema.MAC);
+      // Old 1.4.2 settings (only mode saved, no style key) must default to Mac keeping previous mode.
+      datos.put(Tema.CLAVE, Tema.OSCURO);
+      assert Tema.leer(almacen).equals(Tema.OSCURO) && Tema.leerEstilo(almacen).equals(Tema.MAC);
+      datos.put(Tema.CLAVE, Tema.AUTO);
+      assert Tema.leer(almacen).equals(Tema.AUTO) && Tema.leerEstilo(almacen).equals(Tema.MAC);
+      // Invalid style or mode falls back safely without losing the valid counterpart.
+      datos.put(Tema.CLAVE_ESTILO, "invalido");
+      assert Tema.leerEstilo(almacen).equals(Tema.MAC) && Tema.leer(almacen).equals(Tema.AUTO);
       datos.put(Tema.CLAVE, "desconocido");
       assert Tema.leer(almacen).equals(Tema.CLARO);
-      for (String modo : List.of(Tema.CLARO, Tema.OSCURO, Tema.AUTO)) {
-        Tema.guardar(almacen, modo);
-        assert Tema.leer(almacen).equals(modo);
+      // All 6 combinations of (style x mode) persist and restore cleanly.
+      for (String est : List.of(Tema.MAC, Tema.WIN11)) {
+        for (String modo : List.of(Tema.CLARO, Tema.OSCURO, Tema.AUTO)) {
+          Tema.guardarEstilo(almacen, est);
+          Tema.guardar(almacen, modo);
+          assert Tema.leerEstilo(almacen).equals(est) && Tema.leer(almacen).equals(modo);
+        }
       }
       assert !Tema.oscuro(Tema.CLARO, false) && !Tema.oscuro(Tema.CLARO, true);
       assert Tema.oscuro(Tema.OSCURO, false) && Tema.oscuro(Tema.OSCURO, true);
       assert !Tema.oscuro(Tema.AUTO, false) && Tema.oscuro(Tema.AUTO, true);
     });
-    test("contraste y paleta en claro y oscuro", () -> {
+    test("contraste y las cuatro paletas (Mac y Windows 11, claro y oscuro)", () -> {
       Tema claro = Tema.paleta(false);
       assert claro.bg == 0xffffffff && claro.surface == 0xffffffff && claro.panel == 0xffeef2fa
           && claro.search == 0xffe4e8f0 && claro.blue == 0xff0a66ff;
-      for (boolean dark : new boolean[] {false, true}) {
-        Tema t = Tema.paleta(dark);
-        assert (t.bg >>> 24) == 0xff && (t.surface >>> 24) == 0xff && (t.panel >>> 24) == 0xff;
-        int[][] pares = {
-            {t.ink, t.bg}, {t.ink, t.surface}, {t.ink, t.panel}, {t.ink, t.search},
-            {t.ink, t.zebra}, {t.ink, t.tint}, {t.sub, t.bg}, {t.sub, t.surface},
-            {t.sub, t.panel}, {t.sub, t.search}, {t.sub, t.zebra}, {t.section, t.panel},
-            {t.blue, t.bg}, {t.blue, t.surface}, {t.blueOnTint, t.tint},
-            {t.blueOnTint, t.panel}, {t.blueOnTint, t.bg}, {t.onSelect, t.select},
-        };
-        for (int[] par : pares) {
-          double ratio = Tema.contraste(par[0], par[1]);
-          assert ratio >= 4.5
-              : String.format("Contraste bajo (%.2f) en dark=%s: #%08x sobre #%08x", ratio, dark,
-                  par[0], par[1]);
+      Tema wLight = Tema.paleta(Tema.WIN11, false);
+      assert wLight.chrome == 0xfff3f3f3 && wLight.bg == 0xffffffff && wLight.ink == 0xff1a1a1a
+          && wLight.sub == 0xff5d5d5d && wLight.line == 0xffe5e5e5 && wLight.blue == 0xff005fb8
+          && wLight.select == 0xffcce4f7 && wLight.onSelect == 0xff1a1a1a;
+      Tema wDark = Tema.paleta(Tema.WIN11, true);
+      assert wDark.chrome == 0xff202020 && wDark.bg == 0xff191919 && wDark.surface == 0xff272727
+          && wDark.ink == 0xffffffff && wDark.sub == 0xffc5c5c5 && wDark.line == 0xff333333
+          && wDark.blue == 0xff60cdff && wDark.select == 0xff264f6b && wDark.onSelect == 0xffffffff;
+      for (String est : List.of(Tema.MAC, Tema.WIN11)) {
+        for (boolean dark : new boolean[] {false, true}) {
+          Tema t = Tema.paleta(est, dark);
+          assert (t.bg >>> 24) == 0xff && (t.surface >>> 24) == 0xff && (t.panel >>> 24) == 0xff
+              && (t.chrome >>> 24) == 0xff && (t.header >>> 24) == 0xff;
+          int[][] pares = {
+              {t.ink, t.bg}, {t.ink, t.surface}, {t.ink, t.panel}, {t.ink, t.chrome},
+              {t.ink, t.header}, {t.ink, t.search}, {t.ink, t.zebra}, {t.ink, t.tint},
+              {t.sub, t.bg}, {t.sub, t.surface}, {t.sub, t.panel}, {t.sub, t.chrome},
+              {t.sub, t.header}, {t.sub, t.search}, {t.sub, t.zebra}, {t.section, t.panel},
+              {t.blue, t.bg}, {t.blue, t.surface}, {t.blue, t.chrome}, {t.blueOnTint, t.tint},
+              {t.blueOnTint, t.panel}, {t.blueOnTint, t.bg}, {t.onSelect, t.select},
+          };
+          for (int[] par : pares) {
+            double ratio = Tema.contraste(par[0], par[1]);
+            assert ratio >= 4.5
+                : String.format("Contraste bajo (%.2f) en estilo=%s dark=%s: #%08x sobre #%08x",
+                    ratio, est, dark, par[0], par[1]);
+          }
         }
       }
     });

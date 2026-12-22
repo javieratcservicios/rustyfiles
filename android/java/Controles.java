@@ -4,6 +4,7 @@ import android.view.*;
 import android.widget.*;
 
 final class Controles implements SeekBar.OnSeekBarChangeListener {
+  private final Main m;
   private final VideoView video;
   private final TextView accion, actual, total;
   private final SeekBar barra;
@@ -12,6 +13,7 @@ final class Controles implements SeekBar.OnSeekBarChangeListener {
   private boolean terminado, cerrado, arrastrando;
 
   Controles(Main m, LinearLayout body, VideoView video) {
+    this.m = m;
     this.video = video;
     panel = m.box(false);
     panel.setVisibility(View.INVISIBLE);
@@ -19,13 +21,13 @@ final class Controles implements SeekBar.OnSeekBarChangeListener {
 
     LinearLayout tiempos = m.box(true);
     tiempos.setGravity(Gravity.CENTER_VERTICAL);
-    actual = m.label("00:00");
-    total = m.label("00:00");
+    actual = m.label(Reglas.tiempo(0));
+    total = m.label(Reglas.tiempo(0));
     barra = new SeekBar(m.ui);
     barra.setThumbTintList(android.content.res.ColorStateList.valueOf(m.blue));
     barra.setProgressTintList(android.content.res.ColorStateList.valueOf(m.blue));
     barra.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(m.tema.line));
-    barra.setContentDescription("Posición de reproducción");
+    barra.setContentDescription(m.t(R.string.media_seek_position));
     barra.setOnSeekBarChangeListener(this);
     tiempos.addView(actual);
     m.flex(tiempos, barra);
@@ -34,11 +36,11 @@ final class Controles implements SeekBar.OnSeekBarChangeListener {
 
     LinearLayout botones = m.box(true);
     botones.setGravity(Gravity.CENTER);
-    TextView atras = m.button("−10 s", () -> saltar(-10000));
-    atras.setContentDescription("Retroceder 10 segundos");
-    TextView adelante = m.button("+10 s", () -> saltar(10000));
-    adelante.setContentDescription("Avanzar 10 segundos");
-    accion = m.button("Pausar", this::alternar);
+    TextView atras = m.button(m.t(R.string.media_back_10s), () -> saltar(-10000));
+    atras.setContentDescription(m.t(R.string.media_back_10s_desc));
+    TextView adelante = m.button(m.t(R.string.media_forward_10s), () -> saltar(10000));
+    adelante.setContentDescription(m.t(R.string.media_forward_10s_desc));
+    accion = m.button(m.t(R.string.action_pause), this::alternar);
     botones.addView(atras);
     botones.addView(accion);
     botones.addView(adelante);
@@ -90,7 +92,7 @@ final class Controles implements SeekBar.OnSeekBarChangeListener {
       barra.setProgress(terminado ? barra.getMax() : video.getCurrentPosition());
       actual.setText(Reglas.tiempo(barra.getProgress()));
     }
-    String texto = !terminado && video.isPlaying() ? "Pausar" : "Reproducir";
+    String texto = m.t(!terminado && video.isPlaying() ? R.string.action_pause : R.string.action_play);
     if (!texto.contentEquals(accion.getText())) {
       accion.setText(texto);
       accion.setContentDescription(texto);

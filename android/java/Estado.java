@@ -31,6 +31,9 @@ class Estado implements Serializable {
         return false;
     return true;
   }
+  static final String SIZE_SMALL = "size_small";
+  static final String SIZE_MEDIUM = "size_medium";
+  static final String SIZE_LARGE = "size_large";
   static final ThreadLocal<java.text.SimpleDateFormat> months =
       ThreadLocal.withInitial(() -> new java.text.SimpleDateFormat("yyyy-MM", Locale.ROOT));
   static String grupo(int g, String type, long time, long size) {
@@ -39,7 +42,7 @@ class Estado implements Serializable {
     if (g == 2)
       return months.get().format(new Date(time));
     if (g == 3)
-      return size < 1048576 ? "Menos de 1 MiB" : size < 104857600 ? "1 a 100 MiB" : "100 MiB o más";
+      return size < 1048576 ? SIZE_SMALL : size < 104857600 ? SIZE_MEDIUM : SIZE_LARGE;
     return "";
   }
 }

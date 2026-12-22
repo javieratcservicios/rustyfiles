@@ -7,7 +7,7 @@ class Galeria {
     LinearLayout l = m.box(false);
     m.content.addView(l, -1, -1);
     if (rows.isEmpty()) {
-      l.addView(m.label("Sin elementos"));
+      l.addView(m.label(m.t(R.string.no_items)));
       return;
     }
     FrameLayout frame = new FrameLayout(m.ui);
@@ -47,7 +47,7 @@ class Galeria {
           m.clear();
           m.update();
           frame.removeAllViews();
-          info.setText("Android restringe el acceso a esta carpeta");
+          info.setText(m.t(R.string.msg_gallery_restricted));
           return;
         }
         m.clear();
@@ -55,8 +55,8 @@ class Galeria {
         m.selected.add(a.file);
         m.update();
         frame.removeAllViews();
-        info.setText((a.folder ? Diseno.nombre(a.name) : a.name) + " · " + a.type + " · "
-            + m.bytes(a.size) + " · " + a.date);
+        info.setText(m.t(R.string.meta_name_type_size_date, m.displayName(a),
+            Textos.tipoEntrada(m.ui, a), m.bytes(a.size), a.date));
         ImageView img = new ImageView(m.ui);
         frame.addView(img, -1, -1);
         if (!a.folder && Lectura.tipo(a.file).startsWith("image/"))

@@ -2,7 +2,8 @@
 
 An experimental Android file manager (`io.github.rustyfiles.android`) built with native Android views (Java) and a Rust/JNI core. Like `crates/rf-mac`, `android/` is a Cargo workspace of its own and is excluded from the root Windows workspace.
 
-- **Interface language:** Spanish only for now. It is not yet wired into rustyfiles' 49-language translation files.
+- **Interface languages:** English (default, `res/values/strings.xml`) and Spanish (`res/values-es/strings.xml`), following the device language and declaring `res/xml/locales_config.xml` (`android:localeConfig`) for Android 13+ per-app language selection. RTL layout direction (`supportsRtl="true"`) and locale-aware dates, numbers, and file sizes are wired in; additional languages can be added via standard `res/values-<lang>/strings.xml` files.
+- **Visual styles and themes:** Under **More (`⋮`) -> Appearance**, users can combine **Style** (**Mac**, default; **Windows 11**, inspired by File Explorer with original Canvas vector icons and yellow folders) with **Mode** (**Light**, **Dark**, or **Automatic**). All four palettes meet WCAG AA (>= 4.5:1) text contrast.
 - **Network:** The app does not use the network and does not request `INTERNET`. Everything runs locally on the device.
 
 ## Shared crates
@@ -42,7 +43,7 @@ If no local debug keystore exists, `build.sh` generates one under `android/build
 
 ## Known limits
 
-- The UI, error messages, Java class names, and Rust package name (`carpetas`) are currently in Spanish.
+- Supports English and Spanish via Android string resources (not yet wired into rustyfiles' full 49-language desktop catalog). Internal Java/Rust identifiers and the Rust package name (`carpetas`) remain in Spanish for backwards compatibility with saved data.
 - Builds `arm64-v8a` only (`minSdkVersion` 29, `targetSdkVersion` 35).
 - Android restricts `Android/data` and `Android/obb`; the app refuses to enter or modify them.
 - Symbolic links are refused during copy, move, and archive operations and skipped in listings.
@@ -52,7 +53,9 @@ If no local debug keystore exists, `build.sh` generates one under `android/build
 
 ## What has not been tested
 
+- Running the 1.5 APK interactively on a physical phone or foldable device (neither Mac nor Windows 11 style, neither Light nor Dark mode, nor live language switching via Android 13+ per-app language settings or RTL locales have been visually verified on hardware yet).
+- TalkBack screen reader traversal on a device.
+- Upgrading in-place from a 1.4.2 installation on a real device (compatibility of saved preferences, tags, tabs, and `.Carpetas-Papelera` was verified through unit tests and code inspection only).
 - Cross-compilation from a Linux x86_64/arm64 desktop with Android SDK and NDK (this build was run natively on arm64 Android).
 - Non-`arm64-v8a` ABIs (`armeabi-v7a`, `x86_64`).
 - Android 10 (API 29) legacy storage permissions, and removable SD/USB OTG volumes on real hardware.
-- This exact package on a device. The same app under another package name was tried over adb on one foldable phone (Android 17); the light theme was checked only on its cover screen.

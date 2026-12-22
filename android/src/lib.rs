@@ -1,4 +1,4 @@
-use anyhow::{Result, bail, ensure};
+use anyhow::Result;
 use serde_json::{Value, json};
 use std::{
     fs::{self, File},
@@ -9,33 +9,61 @@ use std::{
 mod archivo;
 mod puente;
 mod traslado;
+// Structured error with a stable code and positional parameters so Java can translate it.
+#[derive(Debug)]
+pub(crate) struct AppError {
+    pub(crate) code: &'static str,
+    pub(crate) args: Vec<String>,
+}
+impl AppError {
+    pub(crate) fn new(code: &'static str) -> Self {
+        Self { code, args: Vec::new() }
+    }
+    pub(crate) fn with_args(code: &'static str, args: Vec<String>) -> Self {
+        Self { code, args }
+    }
+}
+impl std::fmt::Display for AppError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.code)
+    }
+}
+impl std::error::Error for AppError {}
+pub(crate) fn err_code(code: &'static str) -> anyhow::Error {
+    AppError::new(code).into()
+}
+pub(crate) fn err_args(code: &'static str, args: Vec<String>) -> anyhow::Error {
+    AppError::with_args(code, args).into()
+}
 static QUERY: AtomicU64 = AtomicU64::new(0);
 static STOP: AtomicBool = AtomicBool::new(false);
 static DONE: AtomicU64 = AtomicU64::new(0);
 fn check() -> Result<()> {
-    ensure!(!STOP.load(Relaxed), "Operación cancelada");
+    if STOP.load(Relaxed) {
+        return Err(err_code("canceled"));
+    }
     Ok(())
 }
 fn valid(p: &Path) -> Result<()> {
-    ensure!(
-        p.is_absolute() && !p.components().any(|c| c == std::path::Component::ParentDir),
-        "Ruta inválida"
-    );
+    if !p.is_absolute() || p.components().any(|c| c == std::path::Component::ParentDir) {
+        return Err(err_code("invalid_path"));
+    }
     for a in p.ancestors() {
         if a.starts_with("/storage")
             && a.parent()
                 .and_then(Path::file_name)
                 .is_some_and(|v| v.eq_ignore_ascii_case("Android"))
         {
-            ensure!(
-                !a.file_name().is_some_and(
-                    |v| v.eq_ignore_ascii_case("data") || v.eq_ignore_ascii_case("obb")
-                ),
-                "Carpeta restringida por Android"
-            );
+            if a.file_name().is_some_and(
+                |v| v.eq_ignore_ascii_case("data") || v.eq_ignore_ascii_case("obb"),
+            ) {
+                return Err(err_code("restricted_folder"));
+            }
         }
         if let Ok(m) = a.symlink_metadata() {
-            ensure!(!m.is_symlink(), "Enlace no permitido")
+            if m.is_symlink() {
+                return Err(err_code("symlink_not_allowed"));
+            }
         }
     }
     Ok(())
@@ -64,7 +92,9 @@ fn copy(p: &Path, q: &Path) -> Result<()> {
             dirs.push((b, a.metadata()?.modified()?));
             return Ok(());
         }
-        ensure!(a.is_file(), "Tipo no compatible");
+        if !a.is_file() {
+            return Err(err_code("unsupported_type"));
+        }
         let mut src = File::open(a)?;
         let mut dst = File::create_new(&b)?;
         let mut buf = vec![0; 262144];
@@ -82,10 +112,9 @@ fn copy(p: &Path, q: &Path) -> Result<()> {
         drop(dst);
         let mut orig = File::open(a)?;
         let mut out = File::open(b)?;
-        ensure!(
-            orig.metadata()?.len() == out.metadata()?.len(),
-            "Tamaño incorrecto"
-        );
+        if orig.metadata()?.len() != out.metadata()?.len() {
+            return Err(err_code("size_mismatch"));
+        }
         let mut other = buf.clone();
         loop {
             check()?;
@@ -94,7 +123,9 @@ fn copy(p: &Path, q: &Path) -> Result<()> {
                 break;
             }
             out.read_exact(&mut other[..n])?;
-            ensure!(buf[..n] == other[..n], "Verificación fallida")
+            if buf[..n] != other[..n] {
+                return Err(err_code("verification_failed"));
+            }
         }
         Ok(())
     })?;
@@ -184,7 +215,14 @@ fn publish_with(a: &Path, b: &Path, replace: bool, r: &Rename) -> Result<()> {
     exclusive(b, &backup, r)?;
     if let Err(e) = exclusive(a, b, r) {
         if let Err(err) = exclusive(&backup, b, r) {
-            bail!("{e}. Anterior en {} ({err})", backup.display())
+            return Err(err_args(
+                "replace_recovery_failed",
+                vec![
+                    e.to_string(),
+                    backup.display().to_string(),
+                    err.to_string(),
+                ],
+            ));
         }
         return Err(e.into());
     }
@@ -197,7 +235,7 @@ fn publish_with(a: &Path, b: &Path, replace: bool, r: &Rename) -> Result<()> {
 }
 fn run(args: Vec<String>) -> Result<Value> {
     let [op, s, d, policy] = args.as_slice() else {
-        bail!("Solicitud inválida")
+        return Err(err_code("invalid_request"));
     };
     let p = Path::new(s);
     valid(p)?;
@@ -217,7 +255,9 @@ fn run(args: Vec<String>) -> Result<Value> {
             let Ok(items) = dir.read_dir() else { continue };
             for item in items.flatten() {
                 if live {
-                    ensure!(QUERY.load(Relaxed) == revision, "Búsqueda cancelada");
+                    if QUERY.load(Relaxed) != revision {
+                        return Err(err_code("search_canceled"));
+                    }
                 } else {
                     check()?;
                 }
@@ -270,17 +310,15 @@ fn run(args: Vec<String>) -> Result<Value> {
     let src = p.canonicalize()?;
     let dst = parent.canonicalize()?.join(q.file_name().unwrap());
     if op != "mkdir" {
-        ensure!(
-            !dst.starts_with(&src) && !src.starts_with(&dst),
-            "Origen y destino se solapan"
-        );
+        if dst.starts_with(&src) || src.starts_with(&dst) {
+            return Err(err_code("paths_overlap"));
+        }
         if replace {
             use std::os::unix::fs::MetadataExt;
             let (a, b) = (p.metadata()?, q.metadata()?);
-            ensure!(
-                (a.dev(), a.ino()) != (b.dev(), b.ino()),
-                "Es el mismo archivo"
-            )
+            if (a.dev(), a.ino()) == (b.dev(), b.ino()) {
+                return Err(err_code("same_file"));
+            }
         }
     }
     let moving = op == "move";
@@ -289,10 +327,9 @@ fn run(args: Vec<String>) -> Result<Value> {
         let m = p.metadata()?;
         for dir in parent.ancestors() {
             if let Ok(a) = dir.metadata() {
-                ensure!(
-                    (a.dev(), a.ino()) != (m.dev(), m.ino()),
-                    "La carpeta contiene el destino"
-                );
+                if (a.dev(), a.ino()) == (m.dev(), m.ino()) {
+                    return Err(err_code("folder_contains_destination"));
+                }
             }
         }
     }

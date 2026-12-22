@@ -30,6 +30,7 @@ class Comprimido {
     JSONArray paths = new JSONArray();
     for (File f : m.selected) paths.put(m.archive.toPath().relativize(f.toPath()).toString());
     m.ops.one("partial:" + paths, m.archive,
-        new File(m.archive.getParentFile(), m.archive.getName() + " extraído"));
+        new File(m.archive.getParentFile(),
+            m.t(R.string.extracted_folder_name, m.archive.getName())));
   }
 }
